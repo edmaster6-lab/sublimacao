@@ -13,6 +13,8 @@
             --verde-claro: #c8e6c9;
             --branco: #ffffff;
             --cinza-fundo: #f4f7f4;
+            --vermelho: #d32f2f;
+            --azul: #1976d2;
         }
 
         body {
@@ -24,7 +26,7 @@
         }
 
         .container {
-            max-width: 1000px;
+            max-width: 1100px;
             margin: 0 auto;
             background: var(--branco);
             padding: 20px;
@@ -46,6 +48,14 @@
             border-radius: 8px;
         }
 
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            gap: 15px;
+        }
+
         .btn-group {
             display: flex;
             gap: 10px;
@@ -54,7 +64,7 @@
         button {
             cursor: pointer;
             border: none;
-            padding: 10px 20px;
+            padding: 10px 15px;
             border-radius: 6px;
             font-weight: bold;
             transition: 0.3s;
@@ -64,11 +74,22 @@
         .btn-primary:hover { background-color: var(--verde-escuro); }
         .btn-config { background-color: #607d8b; color: white; }
         .btn-pdf { background-color: #e91e63; color: white; }
+        .btn-edit { background-color: var(--azul); color: white; padding: 5px 10px; }
+        .btn-delete { background-color: var(--vermelho); color: white; padding: 5px 10px; }
+
+        .filtro-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--verde-claro);
+            padding: 8px 15px;
+            border-radius: 6px;
+        }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 20px;
+            margin-top: 10px;
         }
 
         table th {
@@ -94,7 +115,6 @@
             border-radius: 8px;
         }
 
-        /* Modais */
         .modal {
             display: none;
             position: fixed;
@@ -103,40 +123,29 @@
             background: rgba(0,0,0,0.5);
             align-items: center;
             justify-content: center;
+            z-index: 1000;
         }
 
         .modal-content {
             background: white;
             padding: 30px;
             border-radius: 10px;
-            width: 400px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            width: 450px;
+            max-height: 90vh;
+            overflow-y: auto;
         }
 
-        .form-group {
-            margin-bottom: 15px;
-        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
 
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 8px;
-            box-sizing: border-box;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-        }
-
-        .modal-footer {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
+        .backup-section {
             margin-top: 20px;
+            padding-top: 15px;
+            border-top: 2px dashed var(--verde-claro);
         }
+
+        .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
     </style>
 </head>
 <body>
@@ -144,14 +153,35 @@
 <div class="container">
     <header>
         <div class="logo-container">
-            <img src="logo.png" alt="Dani Uniformes" onerror="this.alt='Dani Uniformes (Logo não encontrada)'">
+            <img src="logo.png" alt="Dani Uniformes" onerror="this.alt='Dani Uniformes'">
         </div>
         <div class="btn-group">
-            <button class="btn-primary" onclick="abrirModal('modalImpressao')">Nova Impressão</button>
+            <button class="btn-primary" onclick="abrirModalImpressao()">Nova Impressão</button>
             <button class="btn-config" onclick="abrirModal('modalConfig')">Configuração</button>
             <button class="btn-pdf" onclick="gerarPDF()">Exportar PDF</button>
         </div>
     </header>
+
+    <div class="controls">
+        <div class="filtro-container">
+            <label>Filtrar por Mês:</label>
+            <select id="filtroMes" onchange="atualizarTela()">
+                <option value="todos">Todos</option>
+                <option value="01">Janeiro</option>
+                <option value="02">Fevereiro</option>
+                <option value="03">Março</option>
+                <option value="04">Abril</option>
+                <option value="05">Maio</option>
+                <option value="06">Junho</option>
+                <option value="07">Julho</option>
+                <option value="08">Agosto</option>
+                <option value="09">Setembro</option>
+                <option value="10">Outubro</option>
+                <option value="11">Novembro</option>
+                <option value="12">Dezembro</option>
+            </select>
+        </div>
+    </div>
 
     <table id="tabelaArquivos">
         <thead>
@@ -161,10 +191,10 @@
                 <th>Medidas (C x L)</th>
                 <th>Metragem Total</th>
                 <th>Valor a Pagar</th>
+                <th>Ações</th>
             </tr>
         </thead>
-        <tbody id="listaCorpo">
-            </tbody>
+        <tbody id="listaCorpo"></tbody>
     </table>
 
     <div class="total-container">
@@ -174,7 +204,8 @@
 
 <div id="modalImpressao" class="modal">
     <div class="modal-content">
-        <h3>Cadastrar Impressão</h3>
+        <h3 id="tituloModal">Cadastrar Impressão</h3>
+        <input type="hidden" id="editId">
         <div class="form-group">
             <label>Nome do Arquivo:</label>
             <input type="text" id="nomeArquivo">
@@ -185,14 +216,14 @@
         </div>
         <div class="modal-footer">
             <button onclick="fecharModal('modalImpressao')">Cancelar</button>
-            <button class="btn-primary" onclick="salvarImpressao()">Salvar</button>
+            <button class="btn-primary" onclick="salvarImpressao()">Confirmar</button>
         </div>
     </div>
 </div>
 
 <div id="modalConfig" class="modal">
     <div class="modal-content">
-        <h3>Configurações de Preço</h3>
+        <h3>Configurações e Backup</h3>
         <div class="form-group">
             <label>Largura Padrão (m):</label>
             <input type="number" step="0.01" id="confLargura">
@@ -201,9 +232,17 @@
             <label>Valor por Metro (R$):</label>
             <input type="number" step="0.01" id="confValor">
         </div>
+        <button class="btn-primary" style="width:100%" onclick="salvarConfig()">Salvar Configurações</button>
+
+        <div class="backup-section">
+            <h4>Dados</h4>
+            <button class="btn-config" style="width:100%; margin-bottom:10px" onclick="fazerBackup()">Fazer Backup (Download)</button>
+            <label>Restaurar Backup:</label>
+            <input type="file" id="importFile" accept=".json" onchange="restaurarBackup(event)">
+        </div>
+
         <div class="modal-footer">
             <button onclick="fecharModal('modalConfig')">Fechar</button>
-            <button class="btn-primary" onclick="salvarConfig()">Salvar</button>
         </div>
     </div>
 </div>
@@ -215,49 +254,78 @@
     function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
     function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
 
+    function abrirModalImpressao(id = null) {
+        if(id) {
+            const item = dados.find(d => d.id === id);
+            document.getElementById('tituloModal').innerText = "Editar Impressão";
+            document.getElementById('editId').value = id;
+            document.getElementById('nomeArquivo').value = item.arquivo;
+            document.getElementById('comprimento').value = item.comprimento;
+        } else {
+            document.getElementById('tituloModal').innerText = "Cadastrar Impressão";
+            document.getElementById('editId').value = "";
+            document.getElementById('nomeArquivo').value = "";
+            document.getElementById('comprimento').value = "";
+        }
+        abrirModal('modalImpressao');
+    }
+
     function salvarConfig() {
         config.largura = parseFloat(document.getElementById('confLargura').value);
         config.valorMetro = parseFloat(document.getElementById('confValor').value);
         localStorage.setItem('dani_uniformes_config', JSON.stringify(config));
         atualizarTela();
-        fecharModal('modalConfig');
+        alert("Configurações salvas!");
     }
 
     function salvarImpressao() {
+        const id = document.getElementById('editId').value;
         const nome = document.getElementById('nomeArquivo').value;
         const comp = parseFloat(document.getElementById('comprimento').value);
         
         if(!nome || !comp) return alert("Preencha todos os campos!");
 
-        const novoItem = {
-            id: Date.now(),
-            data: new Date().toLocaleDateString('pt-BR'),
-            arquivo: nome,
-            comprimento: comp,
-            largura: config.largura,
-            valorUnitario: config.valorMetro
-        };
+        if(id) {
+            const index = dados.findIndex(d => d.id == id);
+            dados[index].arquivo = nome;
+            dados[index].comprimento = comp;
+        } else {
+            dados.push({
+                id: Date.now(),
+                data: new Date().toLocaleDateString('pt-BR'),
+                arquivo: nome,
+                comprimento: comp,
+                largura: config.largura,
+                valorUnitario: config.valorMetro,
+                mes: (new Date().getMonth() + 1).toString().padStart(2, '0')
+            });
+        }
 
-        dados.push(novoItem);
         localStorage.setItem('dani_uniformes_data', JSON.stringify(dados));
-        
-        document.getElementById('nomeArquivo').value = '';
-        document.getElementById('comprimento').value = '';
-        
         atualizarTela();
         fecharModal('modalImpressao');
     }
 
+    function excluirItem(id) {
+        if(confirm("Deseja realmente excluir este item?")) {
+            dados = dados.filter(d => d.id !== id);
+            localStorage.setItem('dani_uniformes_data', JSON.stringify(dados));
+            atualizarTela();
+        }
+    }
+
     function atualizarTela() {
         const corpo = document.getElementById('listaCorpo');
+        const filtro = document.getElementById('filtroMes').value;
         corpo.innerHTML = '';
         let totalGeral = 0;
 
-        // Preencher inputs da config com valores atuais
         document.getElementById('confLargura').value = config.largura;
         document.getElementById('confValor').value = config.valorMetro;
 
-        dados.forEach(item => {
+        const dadosFiltrados = filtro === 'todos' ? dados : dados.filter(d => d.mes === filtro);
+
+        dadosFiltrados.forEach(item => {
             const metragemTotal = item.comprimento * item.largura;
             const valorPago = metragemTotal * item.valorUnitario;
             totalGeral += valorPago;
@@ -269,6 +337,10 @@
                     <td>${item.comprimento.toFixed(2)}m x ${item.largura.toFixed(2)}m</td>
                     <td>${metragemTotal.toFixed(2)} m²</td>
                     <td>R$ ${valorPago.toFixed(2)}</td>
+                    <td>
+                        <button class="btn-edit" onclick="abrirModalImpressao(${item.id})">Editar</button>
+                        <button class="btn-delete" onclick="excluirItem(${item.id})">Excluir</button>
+                    </td>
                 </tr>
             `;
         });
@@ -276,40 +348,59 @@
         document.getElementById('valorGeral').innerText = totalGeral.toLocaleString('pt-BR', {minimumFractionDigits: 2});
     }
 
+    function fazerBackup() {
+        const backupData = { dados, config };
+        const blob = new Blob([JSON.stringify(backupData)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup_dani_uniformes_${new Date().getTime()}.json`;
+        a.click();
+    }
+
+    function restaurarBackup(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importado = JSON.parse(e.target.result);
+                if (importado.dados && importado.config) {
+                    dados = importado.dados;
+                    config = importado.config;
+                    localStorage.setItem('dani_uniformes_data', JSON.stringify(dados));
+                    localStorage.setItem('dani_uniformes_config', JSON.stringify(config));
+                    atualizarTela();
+                    alert("Backup restaurado com sucesso!");
+                }
+            } catch (err) { alert("Arquivo de backup inválido."); }
+        };
+        reader.readAsText(file);
+    }
+
     function gerarPDF() {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
-        
         doc.setFontSize(18);
         doc.setTextColor(27, 94, 32);
-        doc.text("Dani Uniformes - Relatório de Sublimação", 14, 20);
+        doc.text("Dani Uniformes - Relatório", 14, 20);
         
+        const filtro = document.getElementById('filtroMes').value;
+        const dadosFiltrados = filtro === 'todos' ? dados : dados.filter(d => d.mes === filtro);
+
         const colunas = ["Data", "Arquivo", "Medidas", "Metragem", "Valor"];
-        const linhas = dados.map(item => [
-            item.data,
-            item.arquivo,
-            `${item.comprimento}x${item.largura}`,
+        const linhas = dadosFiltrados.map(item => [
+            item.data, item.arquivo, `${item.comprimento}x${item.largura}`,
             `${(item.comprimento * item.largura).toFixed(2)}m2`,
             `R$ ${(item.comprimento * item.largura * item.valorUnitario).toFixed(2)}`
         ]);
 
-        doc.autoTable({
-            head: [colunas],
-            body: linhas,
-            startY: 30,
-            theme: 'striped',
-            headStyles: { fillColor: [76, 175, 80] }
-        });
-
-        const finalY = doc.lastAutoTable.finalY + 10;
-        doc.text(`Total Geral: R$ ${document.getElementById('valorGeral').innerText}`, 14, finalY);
-
-        doc.save("Dani_Uniformes_Relatorio.pdf");
+        doc.autoTable({ head: [colunas], body: linhas, startY: 30, theme: 'striped', headStyles: { fillColor: [76, 175, 80] } });
+        doc.text(`Total Geral: R$ ${document.getElementById('valorGeral').innerText}`, 14, doc.lastAutoTable.finalY + 10);
+        doc.save("Relatorio_Dani_Uniformes.pdf");
     }
 
-    // Inicializar
     atualizarTela();
 </script>
-
 </body>
 </html>
