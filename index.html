@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dani Uniformes - Gestão de Sublimação</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root {
+            --verde-escuro: #1b5e20;
+            --verde-principal: #4caf50;
+            --verde-claro: #c8e6c9;
+            --branco: #ffffff;
+            --cinza-fundo: #f4f7f4;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--cinza-fundo);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--branco);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--verde-claro);
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+
+        .logo-container img {
+            max-height: 80px;
+            border-radius: 8px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-primary { background-color: var(--verde-principal); color: white; }
+        .btn-primary:hover { background-color: var(--verde-escuro); }
+        .btn-config { background-color: #607d8b; color: white; }
+        .btn-pdf { background-color: #e91e63; color: white; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        table th {
+            background-color: var(--verde-principal);
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        table td {
+            padding: 12px;
+            border-bottom: 1px solid var(--verde-claro);
+        }
+
+        .total-container {
+            margin-top: 20px;
+            text-align: right;
+            font-size: 1.4em;
+            color: var(--verde-escuro);
+            font-weight: bold;
+            padding: 10px;
+            background: var(--verde-claro);
+            border-radius: 8px;
+        }
+
+        /* Modais */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 400px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="logo-container">
+            <img src="logo.png" alt="Dani Uniformes" onerror="this.alt='Dani Uniformes (Logo não encontrada)'">
+        </div>
+        <div class="btn-group">
+            <button class="btn-primary" onclick="abrirModal('modalImpressao')">Nova Impressão</button>
+            <button class="btn-config" onclick="abrirModal('modalConfig')">Configuração</button>
+            <button class="btn-pdf" onclick="gerarPDF()">Exportar PDF</button>
+        </div>
+    </header>
+
+    <table id="tabelaArquivos">
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Arquivo</th>
+                <th>Medidas (C x L)</th>
+                <th>Metragem Total</th>
+                <th>Valor a Pagar</th>
+            </tr>
+        </thead>
+        <tbody id="listaCorpo">
+            </tbody>
+    </table>
+
+    <div class="total-container">
+        Total Geral: R$ <span id="valorGeral">0,00</span>
+    </div>
+</div>
+
+<div id="modalImpressao" class="modal">
+    <div class="modal-content">
+        <h3>Cadastrar Impressão</h3>
+        <div class="form-group">
+            <label>Nome do Arquivo:</label>
+            <input type="text" id="nomeArquivo">
+        </div>
+        <div class="form-group">
+            <label>Comprimento (Metros):</label>
+            <input type="number" step="0.01" id="comprimento">
+        </div>
+        <div class="modal-footer">
+            <button onclick="fecharModal('modalImpressao')">Cancelar</button>
+            <button class="btn-primary" onclick="salvarImpressao()">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<div id="modalConfig" class="modal">
+    <div class="modal-content">
+        <h3>Configurações de Preço</h3>
+        <div class="form-group">
+            <label>Largura Padrão (m):</label>
+            <input type="number" step="0.01" id="confLargura">
+        </div>
+        <div class="form-group">
+            <label>Valor por Metro (R$):</label>
+            <input type="number" step="0.01" id="confValor">
+        </div>
+        <div class="modal-footer">
+            <button onclick="fecharModal('modalConfig')">Fechar</button>
+            <button class="btn-primary" onclick="salvarConfig()">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let dados = JSON.parse(localStorage.getItem('dani_uniformes_data')) || [];
+    let config = JSON.parse(localStorage.getItem('dani_uniformes_config')) || { largura: 1.60, valorMetro: 25.00 };
+
+    function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function salvarConfig() {
+        config.largura = parseFloat(document.getElementById('confLargura').value);
+        config.valorMetro = parseFloat(document.getElementById('confValor').value);
+        localStorage.setItem('dani_uniformes_config', JSON.stringify(config));
+        atualizarTela();
+        fecharModal('modalConfig');
+    }
+
+    function salvarImpressao() {
+        const nome = document.getElementById('nomeArquivo').value;
+        const comp = parseFloat(document.getElementById('comprimento').value);
+        
+        if(!nome || !comp) return alert("Preencha todos os campos!");
+
+        const novoItem = {
+            id: Date.now(),
+            data: new Date().toLocaleDateString('pt-BR'),
+            arquivo: nome,
+            comprimento: comp,
+            largura: config.largura,
+            valorUnitario: config.valorMetro
+        };
+
+        dados.push(novoItem);
+        localStorage.setItem('dani_uniformes_data', JSON.stringify(dados));
+        
+        document.getElementById('nomeArquivo').value = '';
+        document.getElementById('comprimento').value = '';
+        
+        atualizarTela();
+        fecharModal('modalImpressao');
+    }
+
+    function atualizarTela() {
+        const corpo = document.getElementById('listaCorpo');
+        corpo.innerHTML = '';
+        let totalGeral = 0;
+
+        // Preencher inputs da config com valores atuais
+        document.getElementById('confLargura').value = config.largura;
+        document.getElementById('confValor').value = config.valorMetro;
+
+        dados.forEach(item => {
+            const metragemTotal = item.comprimento * item.largura;
+            const valorPago = metragemTotal * item.valorUnitario;
+            totalGeral += valorPago;
+
+            corpo.innerHTML += `
+                <tr>
+                    <td>${item.data}</td>
+                    <td>${item.arquivo}</td>
+                    <td>${item.comprimento.toFixed(2)}m x ${item.largura.toFixed(2)}m</td>
+                    <td>${metragemTotal.toFixed(2)} m²</td>
+                    <td>R$ ${valorPago.toFixed(2)}</td>
+                </tr>
+            `;
+        });
+
+        document.getElementById('valorGeral').innerText = totalGeral.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+    }
+
+    function gerarPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        doc.setFontSize(18);
+        doc.setTextColor(27, 94, 32);
+        doc.text("Dani Uniformes - Relatório de Sublimação", 14, 20);
+        
+        const colunas = ["Data", "Arquivo", "Medidas", "Metragem", "Valor"];
+        const linhas = dados.map(item => [
+            item.data,
+            item.arquivo,
+            `${item.comprimento}x${item.largura}`,
+            `${(item.comprimento * item.largura).toFixed(2)}m2`,
+            `R$ ${(item.comprimento * item.largura * item.valorUnitario).toFixed(2)}`
+        ]);
+
+        doc.autoTable({
+            head: [colunas],
+            body: linhas,
+            startY: 30,
+            theme: 'striped',
+            headStyles: { fillColor: [76, 175, 80] }
+        });
+
+        const finalY = doc.lastAutoTable.finalY + 10;
+        doc.text(`Total Geral: R$ ${document.getElementById('valorGeral').innerText}`, 14, finalY);
+
+        doc.save("Dani_Uniformes_Relatorio.pdf");
+    }
+
+    // Inicializar
+    atualizarTela();
+</script>
+
+</body>
+</html>
